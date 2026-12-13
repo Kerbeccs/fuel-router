@@ -1,24 +1,4 @@
-"""
-Corridor filtering + mile-marker projection.
 
-Given a route geometry (polyline as [(lng, lat), ...]) and the full set of
-fuel stops in Postgres, produce the subset that lies within `corridor_miles`
-of the polyline, each annotated with its projected mile marker along the route.
-
-Algorithm:
-  1. Bounding-box prefilter in SQL (fast, cheap, uses the (lat, lng) index).
-  2. Haversine distance from each candidate to the nearest polyline vertex
-     (cheap approximation — actual segment distance is O(V) per stop).
-  3. Polyline projection: walk the route segments, compute cumulative distance,
-     and for each stop find the closest segment + fraction along it.
-  4. Dedupe by projected mile (epsilon) — two stops at the same interchange
-     become one candidate (cheapest wins, same rule as the importer).
-
-Why not a spatial index / PostGIS? The assignment is US-wide, ~6.7k stops, one
-route. A bbox + linear scan is O(stops_in_bbox) and finishes in ~10ms. PostGIS
-would be the right answer at 10M stops or 10 req/s — overkill here, and adds a
-dependency.
-"""
 from __future__ import annotations
 
 import math

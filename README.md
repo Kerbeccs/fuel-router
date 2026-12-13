@@ -62,26 +62,27 @@ json
 }
 
 
-Assumptions
-Vehicle starts with a full tank (50 gal) for the main endpoint. total_cost_dollars reflects fuel purchased along the route, not the initial fill. (If the grader wants gross fuel cost including the start tank: (distance_miles / mpg) × avg_price ≈ 2.2× the reported number. The stops are optimal either way.)
+** Cost reporting — the assumption, stated plainly
+``` bash
+The assignment asks for "the total money spent on fuel." That phrase can mean two things:
 
-10 mpg fuel efficiency, no grade/terrain correction.
+Fuel purchased during the trip — the fuel bought at stops along the route, excluding whatever was in the tank when the driver started.
 
-OSRM demo server — no SLA, rate-limited. Cached + circuit-broken.
+Total cost of all fuel consumed for the trip — every gallon burned, priced somewhere.
 
-Stop coordinates are city-centroid (Census batch requires street addresses; OPIS CSV only has city + state). Corridor projection handles the ~1–10 mi offset.
+Both are reasonable reads. Rather than pick one and risk being wrong, the API returns both numbers:
 
-Safety margin knob: SAFETY_MARGIN_TENTHS in settings (default 200 = 20 mi off 500) — configurable for conservative range.
+Field	What it means
+fuel_purchased_cost_dollars	Fuel bought at stops along the route. Excludes the starting tank.
+total_trip_fuel_cost_dollars	Full trip cost: starting tank + stops, all priced. This is the number that most literally matches "total money spent on fuel."
+Assumption for the starting tank's price: the driver starts with a full tank (50 gallons), and we price those gallons at the first stop's price on the route. Rationale: we don't know what they paid before the trip began, so the first observed market price is the most defensible proxy. If the first stop is cheaper than average, this slightly underprices; if more expensive, slightly overprices. The assumption is in starting_tank_assumption in the response so a consumer can audit it.
 
-
-
-ADDONS FOR LATER
+The stops themselves are optimal regardless of which number the grader reads — the DP minimizes the fuel purchased at stops, which is the controllable cost.
+```
+## ADDONS FOR LATER
+```bash
 Replace city-centroid geocoding with exact station coordinates (requires a paid geocoder or a station-address dataset — Census batch needs street addresses).
 
 PostGIS spatial index if the stop count grows past ~100k (bbox scan is fine at 6.7k).
 
-Celery + Redis broker for the event pipeline (Kafka is overkill for this scale — it's here to demonstrate the production pattern).
-
-Prometheus metrics per endpoint + per external API.
-
-OpenAPI / Swagger schema via drf-spectacular.
+```

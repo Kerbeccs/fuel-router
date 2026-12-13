@@ -1,9 +1,4 @@
-"""
-EventBus factory — resolves settings.EVENT_BUS_CLASS to an instance.
 
-In dev: NoopEventBus (logs only, never blocks).
-In prod: KafkaEventBus (aiokafka, fire-and-forget).
-"""
 from __future__ import annotations
 
 from functools import lru_cache

@@ -1,10 +1,4 @@
-"""
-OSRM client. One call per unique (start, finish). Full route geometry in GeoJSON.
 
-Free public demo server: https://router.project-osrm.org
-Rate limit is ~1 req/s and has no SLA — that's exactly why we cache and
-circuit-break. Retries with backoff+jitter handle transient 5xx.
-"""
 from __future__ import annotations
 
 import logging

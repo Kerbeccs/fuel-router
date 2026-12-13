@@ -10,6 +10,10 @@ if not os.getenv("POSTGRES_HOST"):
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / "db.sqlite3",
+            "OPTIONS": {
+                "timeout": 30,  # wait up to 30s for the lock
+                "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
+            },
         }
     }
 # config/settings/dev.py — add this at the bottom

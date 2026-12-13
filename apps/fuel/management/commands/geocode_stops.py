@@ -1,28 +1,4 @@
-"""
-Geocode FuelStop rows via Nominatim (city-level).
 
-Why Nominatim, not Census batch:
-  The OPIS CSV has no street addresses — the Address column is a highway
-  descriptor ("I-44, EXIT 283 & US-69"). The Census batch geocoder REQUIRES
-  a street address and returns No_Match for city-only rows. Nominatim supports
-  city-level queries, so we geocode "City, State" and use the centroid.
-
-Accuracy tradeoff:
-  City-centroid coordinates are typically 1-10 mi off the actual truck stop.
-  That's fine for this app: the corridor filter uses 15 mi tolerance, and the
-  DP runs on PROJECTED mile markers, not raw stop coordinates. The projection
-  corrects for the offset.
-
-Rate limit:
-  Nominatim policy is max 1 req/s. ~1,900 unique city/state pairs => ~32 min.
-  Results are cached 30 days (NominatimGeocoder does this), so re-runs are
-  instant for anything already geocoded.
-
-Usage:
-    python manage.py geocode_stops                 # full run (~32 min)
-    python manage.py geocode_stops --limit 200     # smoke test (~3 min)
-    python manage.py geocode_stops --regeocode     # force re-geocode all
-"""
 
 from __future__ import annotations
 

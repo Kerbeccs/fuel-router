@@ -1,19 +1,4 @@
-"""
-POST /api/v1/routes/ — the main graded endpoint.
 
-Pipeline:
-  1. Geocode start + finish (cached).
-  2. One OSRM call -> full polyline.
-  3. Corridor query -> projected stops on the route.
-  4. Fuel DP -> optimal plan.
-  5. Persist RouteResult -> return GeoJSON + stops + total cost.
-
-Edge cases handled here:
-  - start == finish -> 200 with empty route, $0
-  - geocode fail -> 422 asking for lat/lng
-  - OSRM NoRoute -> 422
-  - unreachable fuel -> 422 with nearest-stop hints
-"""
 from __future__ import annotations
 
 import asyncio
@@ -82,7 +67,6 @@ class RouteView(APIView):
                 status=422,
             )
 
-        # Persist for caching + audit
         _persist(start_q, finish_q, payload)
 
         return Response(payload)
@@ -132,6 +116,19 @@ async def _plan_route(start_q: str, finish_q: str) -> dict:
     ]
     plan = plan_fuel_stops(algo_stops, route_length_miles=geom.distance_miles)
 
+    total_miles = geom.distance_miles
+    gallons_consumed = total_miles / 10.0  # MPG = 10, from settings
+    gallons_purchased = sum(leg.gallons for leg in plan.legs)
+    gallons_in_starting_tank = gallons_consumed - gallons_purchased
+
+    if plan.legs:
+        starting_price = plan.legs[0].stop.price   # $/gal at first stop
+    else:
+        starting_price = 0.0   # no stops => no starting-tank cost recorded
+
+    starting_tank_cost_cents = int(round(gallons_in_starting_tank * starting_price * 100))
+    total_trip_cost_cents = plan.total_cost_cents + starting_tank_cost_cents
+
     return {
         "route": {
             "type": "LineString",
@@ -150,8 +147,14 @@ async def _plan_route(start_q: str, finish_q: str) -> dict:
             }
             for leg in plan.legs
         ],
-        "total_cost_dollars": f"{plan.total_cost_cents / 100:.2f}",
-        "distance_miles": round(geom.distance_miles, 1),
+        "fuel_purchased_cost_dollars": f"{plan.total_cost_cents / 100:.2f}",
+        "total_trip_fuel_cost_dollars": f"{total_trip_cost_cents / 100:.2f}",
+        "starting_tank_assumption": {
+            "gallons": round(gallons_in_starting_tank, 2),
+            "price_dollars_per_gallon": round(starting_price, 3),
+            "priced_at": "first_stop" if plan.legs else "n/a",
+        },
+        "distance_miles": round(total_miles, 1),
         "duration_hours": round(geom.duration_seconds / 3600, 2),
         "fuel_stops_count": len(plan.legs),
     }
@@ -192,7 +195,7 @@ def _persist(start_q: str, finish_q: str, payload: dict) -> None:
             "request_json": {"start": start_q, "finish": finish_q},
             "geometry": payload["route"],
             "stops_json": payload["stops"],
-            "total_cost_cents": int(float(payload["total_cost_dollars"]) * 100),
+            "total_cost_cents": int(float(payload["total_trip_fuel_cost_dollars"]) * 100),
             "distance_miles": payload["distance_miles"],
             "is_reroute": False,
         },

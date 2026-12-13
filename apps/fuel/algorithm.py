@@ -1,28 +1,4 @@
-"""
-Fuel planning algorithm — pure module, no Django / DB / network imports.
 
-Model
------
-* Vehicle: `mpg` miles/gallon, `tank_gallons` tank (10 mpg / 50 gal = 500 mi).
-* Candidate stops are already projected onto the route (mile markers + $/gal).
-* We start with a known amount of fuel (full tank, or the driver's remaining
-  fuel on a reroute). Initial fuel is a sunk cost and is tracked, not wasted.
-* Strategy (provably optimal on a line with linear prices, continuous fuel):
-  at each stop, look ahead within one tank for the first stop that is equal or
-  cheaper. If found, buy only enough to reach it. Otherwise fill up (or buy
-  just enough to reach the destination if it is within range).
-
-Why not Dijkstra / DP
----------------------
-The route is a line. A forward greedy with a price look-ahead is exact and
-O(n^2) worst case. Feasibility is simply "every consecutive gap fits".
-
-Units
------
-Distances are integer TENTHS of miles. Prices are exact Fractions of dollars.
-Each purchase is rounded half-up to cents once; the total is the sum of the
-rounded legs, so the itemised bill always adds up.
-"""
 
 from __future__ import annotations
 
@@ -192,15 +168,7 @@ def plan_fuel_stops(
     mpg: int = MPG,
     tank_gallons: int = TANK_GALLONS,
 ) -> FuelPlan:
-    """
-    Min-cost refuelling plan along a route.
-
-    miles_left_in_tank: initial fuel in MILES of range (None = full tank).
-    safety_margin_miles: slack subtracted from the usable tank (e.g. 20 -> 480 mi).
-
-    Raises DestinationUnreachable (with .detail) for the 422 cases — both
-    "destination unreachable" and, on reroute, "you're stranded".
-    """
+   
     if route_length_miles <= 0:
         raise ValueError("route_length_miles must be positive")
     range_miles = tank_gallons * mpg

@@ -2,7 +2,6 @@ from django.db import models
 
 
 class FuelStop(models.Model):
-    """One row per OPIS truckstop (deduped by opis_id at import)."""
 
     opis_id = models.BigIntegerField(unique=True, db_index=True)
     name = models.CharField(max_length=255)
